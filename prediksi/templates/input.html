@@ -1,0 +1,540 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="PNEULI-AI - Sistem Skrining Awal & Analisis X-Ray Pneumonia Berbasis AI." />
+  <title>PNEULI-AI | Sistem Analisis Radiologi</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            med: {
+              50: '#f0fdfa',
+              100: '#ccfbf1',
+              500: '#14b8a6',
+              600: '#0d9488',
+              700: '#0f766e',
+              900: '#134e4a',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    body {
+      font-family: "Plus Jakarta Sans", sans-serif;
+      background-color: #f4f7f9;
+      color: #0f172a;
+      overflow-x: hidden;
+    }
+
+    /* Pola grid medis halus di background */
+    .med-bg {
+      background-color: #f4f7f9;
+      background-image:
+        radial-gradient(at 0% 0%, rgba(13, 148, 136, 0.08) 0px, transparent 50%),
+        radial-gradient(at 100% 100%, rgba(2, 132, 199, 0.08) 0px, transparent 50%);
+    }
+
+    .page-section {
+      display: none;
+      min-height: 100vh;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .page-section.active {
+      display: flex;
+    }
+
+    /* Tampilan gambar X-Ray agar selalu UTUH (tidak ter-crop) */
+    .xray-frame {
+      background-color: #0b1120;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      min-height: 280px;
+      max-height: 460px;
+      border-radius: 1rem;
+      overflow: hidden;
+      padding: 0.75rem;
+    }
+    .xray-frame img {
+      max-width: 100%;
+      max-height: 430px;
+      width: auto;
+      height: auto;
+      object-fit: contain;
+      border-radius: 0.5rem;
+    }
+  </style>
+</head>
+<body class="med-bg antialiased">
+
+  <!-- ================= HEADER / NAVBAR GLOBAL ================= -->
+  <header class="w-full border-b border-slate-200/80 bg-white/90 backdrop-blur-md sticky top-0 z-30">
+    <div class="mx-auto flex max-w-5xl items-center justify-between px-5 py-4 sm:px-8">
+      <button type="button" class="btn-home flex items-center gap-3 text-left group cursor-pointer">
+        <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-600 text-white shadow-sm transition group-hover:bg-teal-700">
+          <!-- Ikon Medis / Paru-paru Sederhana -->
+          <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg font-extrabold tracking-tight text-slate-900 leading-none">PNEULI-AI</h1>
+          <p class="text-[11px] font-medium text-teal-700 mt-0.5">Skrining & Analisis X-Ray Pneumonia</p>
+        </div>
+      </button>
+
+      <button type="button" class="btn-home inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 hover:text-teal-700 cursor-pointer">
+        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+        </svg>
+        <span class="hidden sm:inline">Beranda</span>
+      </button>
+    </div>
+  </header>
+
+
+  <!-- ================= PAGE 1 (HOME) ================= -->
+  <section id="page1" class="page-section {% if not hasil %}active{% endif %} px-5 py-10 sm:px-8">
+    <main class="mx-auto my-auto w-full max-w-4xl">
+      <div class="text-center mb-10">
+        <span class="inline-flex items-center gap-1.5 rounded-full bg-teal-50 px-3.5 py-1 text-xs font-semibold text-teal-700 ring-1 ring-inset ring-teal-600/20 mb-4">
+          <span class="h-1.5 w-1.5 rounded-full bg-teal-600"></span>
+          Sistem Pendukung Keputusan Medis
+        </span>
+        <h2 class="text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
+          Layanan Skrining Pneumonia
+        </h2>
+        <p class="mx-auto mt-3 max-w-xl text-sm text-slate-600 sm:text-base">
+          Pilih metode pemeriksaan awal melalui kuesioner gejala klinis atau unggah foto rontgen dada (X-Ray) untuk analisis visual menggunakan model AI.
+        </p>
+      </div>
+
+      <div class="grid gap-6 sm:grid-cols-2">
+        <!-- Kartu Form Gejala -->
+        <button id="btn-form" type="button" class="group flex flex-col items-start rounded-2xl border border-slate-200 bg-white p-7 text-left shadow-sm transition hover:-translate-y-1 hover:border-teal-500/50 hover:shadow-md cursor-pointer">
+          <div class="mb-5 flex h-12 w-12 items-center justify-center rounded-xl bg-sky-50 text-sky-600 transition group-hover:bg-sky-600 group-hover:text-white">
+            <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+            </svg>
+          </div>
+          <h3 class="text-xl font-bold text-slate-900">Form Gejala Klinis</h3>
+          <p class="mt-2 text-sm text-slate-600 leading-relaxed">
+            Lakukan skrining mandiri berdasarkan kelompok usia (Balita, Dewasa, Lansia) dan daftar gejala yang dirasakan.
+          </p>
+          <span class="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-sky-600 group-hover:text-sky-700">
+            Mulai Kuesioner
+            <svg class="h-4 w-4 transition group-hover:translate-x-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+            </svg>
+          </span>
+        </button>
+
+        <!-- Kartu X-Ray -->
+        <button id="btn-xray" type="button" class="group flex flex-col items-start rounded-2xl border border-slate-200 bg-white p-7 text-left shadow-sm transition hover:-translate-y-1 hover:border-teal-500/50 hover:shadow-md cursor-pointer">
+          <div class="mb-5 flex h-12 w-12 items-center justify-center rounded-xl bg-teal-50 text-teal-600 transition group-hover:bg-teal-600 group-hover:text-white">
+            <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+            </svg>
+          </div>
+          <h3 class="text-xl font-bold text-slate-900">Analisis X-Ray / Rontgen</h3>
+          <p class="mt-2 text-sm text-slate-600 leading-relaxed">
+            Unggah citra radiologi dada (Chest X-Ray) untuk klasifikasi otomatis beserta visualisasi area infeksi (Grad-CAM).
+          </p>
+          <span class="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-teal-600 group-hover:text-teal-700">
+            Unggah Foto X-Ray
+            <svg class="h-4 w-4 transition group-hover:translate-x-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+            </svg>
+          </span>
+        </button>
+      </div>
+    </main>
+
+    <footer class="mx-auto mt-10 max-w-2xl text-center text-xs text-slate-500">
+      Catatan Penting: Hasil dari sistem AI ini bersifat skrining awal dan bukan pengganti diagnosis dokter. Selalu lakukan verifikasi medis dengan tenaga kesehatan profesional.
+    </footer>
+  </section>
+
+
+  <!-- ================= PAGE 2 (SURVEY GEJALA) ================= -->
+  <section id="page2" class="page-section px-5 py-10 sm:px-8">
+    <main class="mx-auto my-auto w-full max-w-2xl">
+      <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+        <!-- TAHAP 1: Filter Usia -->
+        <div id="step-age" class="flex flex-col gap-4">
+          <div class="text-center mb-3">
+            <span class="text-xs font-bold uppercase tracking-wider text-teal-600">Langkah 1 dari 2</span>
+            <h3 class="mt-1 text-2xl font-bold text-slate-900">Berapa usia pasien saat ini?</h3>
+            <p class="mt-1 text-sm text-slate-500">Pilih kategori usia agar daftar gejala lebih akurat.</p>
+          </div>
+
+          <button type="button" class="age-btn flex items-center justify-between w-full px-5 py-4 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-teal-50 hover:border-teal-400 text-slate-800 font-semibold transition cursor-pointer" data-age="anak">
+            <span>Balita & Anak (&lt; 5 Tahun)</span>
+            <svg class="h-5 w-5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" /></svg>
+          </button>
+
+          <button type="button" class="age-btn flex items-center justify-between w-full px-5 py-4 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-teal-50 hover:border-teal-400 text-slate-800 font-semibold transition cursor-pointer" data-age="dewasa">
+            <span>Dewasa (18 - 64 Tahun)</span>
+            <svg class="h-5 w-5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" /></svg>
+          </button>
+
+          <button type="button" class="age-btn flex items-center justify-between w-full px-5 py-4 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-teal-50 hover:border-teal-400 text-slate-800 font-semibold transition cursor-pointer" data-age="lansia">
+            <span>Lansia (&ge; 65 Tahun)</span>
+            <svg class="h-5 w-5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" /></svg>
+          </button>
+        </div>
+
+        <!-- TAHAP 2: Ceklis Gejala Dinamis -->
+        <div id="step-symptoms" class="hidden flex flex-col gap-4">
+          <div class="text-center mb-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-teal-600">Langkah 2 dari 2</span>
+            <h3 class="mt-1 text-2xl font-bold text-slate-900">Pilih gejala yang dialami</h3>
+            <p class="mt-1 text-sm text-slate-500">Centang semua gejala yang sesuai dengan kondisi pasien.</p>
+          </div>
+          <div id="symptoms-container" class="flex flex-col gap-2.5"></div>
+          <div class="mt-4 flex flex-col-reverse gap-3 sm:flex-row">
+            <button id="btn-back-age" type="button" class="w-full sm:w-auto px-5 py-3.5 rounded-xl border border-slate-200 bg-white text-slate-700 text-sm font-semibold hover:bg-slate-50 transition cursor-pointer">
+              Kembali
+            </button>
+            <button id="btn-calculate" type="button" class="flex-1 py-3.5 rounded-xl bg-teal-600 text-white text-sm font-bold hover:bg-teal-700 transition shadow-sm cursor-pointer">
+              Lihat Hasil Skrining
+            </button>
+          </div>
+        </div>
+
+        <!-- TAHAP 3: Hasil Diagnosis Form -->
+        <div id="step-result" class="hidden flex flex-col gap-4 items-center justify-center text-center py-6">
+          <div id="result-badge" class="rounded-full px-4 py-1 text-xs font-bold uppercase tracking-wider"></div>
+          <h2 id="result-title" class="text-2xl font-extrabold text-slate-900"></h2>
+          <p id="result-desc" class="max-w-md text-sm sm:text-base text-slate-600 leading-relaxed"></p>
+          <div class="mt-6 flex flex-wrap justify-center gap-3">
+            <button id="btn-reset" type="button" class="px-6 py-2.5 rounded-xl border border-slate-300 text-slate-700 text-sm font-semibold hover:bg-slate-50 transition cursor-pointer">
+              Ulangi Kuesioner
+            </button>
+            <button type="button" class="btn-go-xray px-6 py-2.5 rounded-xl bg-teal-600 text-white text-sm font-semibold hover:bg-teal-700 transition cursor-pointer">
+              Lanjut Unggah X-Ray
+            </button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <footer class="mx-auto mt-10 max-w-2xl text-center text-xs text-slate-500">
+      Catatan Penting: Hasil dari sistem AI ini bersifat skrining awal dan bukan pengganti diagnosis dokter.
+    </footer>
+  </section>
+
+
+  <!-- ================= PAGE 3 (INPUT DATA X-RAY) ================= -->
+  <section id="page3" class="page-section px-5 py-10 sm:px-8">
+    <main class="mx-auto my-auto w-full max-w-2xl">
+      <form method="POST" enctype="multipart/form-data" class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+        {% csrf_token %}
+        <div class="text-center mb-6">
+          <h2 class="text-2xl font-bold text-slate-900">Unggah Foto X-Ray Dada</h2>
+          <p class="mt-1 text-sm text-slate-500">Pastikan gambar rontgen terlihat jelas (format JPG, JPEG, atau PNG).</p>
+        </div>
+
+        <label for="photo-input" id="dropzone" class="group relative flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 p-6 cursor-pointer transition hover:border-teal-500 hover:bg-teal-50/40 min-h-[260px]">
+          <!-- Placeholder sebelum foto dipilih -->
+          <div id="upload-placeholder" class="flex flex-col items-center text-center">
+            <div class="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-white text-teal-600 shadow-sm ring-1 ring-slate-200 group-hover:scale-105 transition">
+              <svg class="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+              </svg>
+            </div>
+            <p class="text-sm font-semibold text-slate-800">Klik untuk memilih foto X-Ray</p>
+            <p class="mt-1 text-xs text-slate-500">Foto akan ditampilkan utuh tanpa terpotong</p>
+          </div>
+
+          <!-- Preview foto utuh setelah dipilih -->
+          <div id="preview-wrapper" class="hidden w-full">
+            <div class="xray-frame">
+              <img id="photo-preview" src="#" alt="Preview X-Ray" />
+            </div>
+          </div>
+
+          <input id="photo-input" type="file" name="foto_xray" accept="image/*" class="sr-only" required />
+        </label>
+
+        <p id="file-name" class="mt-3 min-h-5 truncate text-center text-xs font-medium text-slate-600"></p>
+
+        <button id="progress-button" type="submit" class="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-teal-600 py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-teal-700 cursor-pointer">
+          Mulai Analisis X-Ray
+        </button>
+      </form>
+    </main>
+
+    <footer class="mx-auto mt-10 max-w-2xl text-center text-xs text-slate-500">
+      Catatan Penting: Materi ini diproduksi oleh Kecerdasan Buatan (AI). Harap verifikasi silang dengan dokter.
+    </footer>
+  </section>
+
+
+  <!-- ================= PAGE 4 (DIAGNOSIS X-RAY) ================= -->
+  <section id="page4" class="page-section {% if hasil %}active{% endif %} px-5 py-10 sm:px-8">
+    <main class="mx-auto my-auto w-full max-w-5xl">
+      <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+
+        <!-- Header Hasil Diagnosis -->
+        <div class="flex flex-col gap-4 border-b border-slate-100 pb-6 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Laporan Analisis AI</span>
+            <h2 class="mt-1 text-2xl font-extrabold text-slate-900">Hasil Pemeriksaan X-Ray</h2>
+          </div>
+
+          <div class="inline-flex items-center gap-2.5 rounded-xl px-4 py-2.5 border
+            {% if hasil == 'Positif Pneumonia' %}
+              bg-red-50 border-red-200 text-red-700
+            {% else %}
+              bg-emerald-50 border-emerald-200 text-emerald-700
+            {% endif %}">
+            <span class="h-2.5 w-2.5 rounded-full {% if hasil == 'Positif Pneumonia' %}bg-red-600{% else %}bg-emerald-600{% endif %}"></span>
+            <span class="text-sm font-bold sm:text-base">{{ hasil }}</span>
+          </div>
+        </div>
+
+        <!-- Grid Foto Asli & Heatmap Grad-CAM (FULL SIZE / TIDAK TER-CROP) -->
+        <div class="mt-7 grid gap-6 md:grid-cols-2">
+          {% if foto_pasien %}
+          <div class="flex flex-col gap-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-sm font-bold text-slate-800">Citra X-Ray Asli</span>
+              <span class="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">Full Size</span>
+            </div>
+            <div class="xray-frame border border-slate-200 shadow-inner">
+              <img src="{{ foto_pasien }}" alt="X-Ray Asli" />
+            </div>
+          </div>
+          {% endif %}
+
+          {% if foto_gradcam %}
+          <div class="flex flex-col gap-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-sm font-bold text-slate-800">Visualisasi Grad-CAM (Area Fokus AI)</span>
+              <span class="rounded-md bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-600">Heatmap</span>
+            </div>
+            <div class="xray-frame border-2 border-red-400/70 shadow-inner">
+              <img src="{{ foto_gradcam }}" alt="Grad-CAM Heatmap" title="Area yang disorot warna merah/kuning menunjukkan fokus deteksi infeksi oleh model AI" />
+            </div>
+          </div>
+          {% endif %}
+
+          {% if not foto_pasien and not foto_gradcam %}
+          <div class="md:col-span-2 flex h-56 items-center justify-center rounded-2xl bg-slate-100 text-sm text-slate-500">
+            Foto X-Ray tidak tersedia.
+          </div>
+          {% endif %}
+        </div>
+
+        <!-- Keterangan & Tombol Aksi -->
+        <div class="mt-7 flex flex-col gap-4 rounded-xl bg-slate-50 p-5 border border-slate-200/80 sm:flex-row sm:items-center sm:justify-between">
+          <div class="text-sm text-slate-600 max-w-2xl leading-relaxed">
+            <strong class="text-slate-900">Catatan Medis:</strong>
+            {% if hasil == 'Positif Pneumonia' %}
+              Model AI mendeteksi indikasi pneumonia. Area berwarna merah/kuning pada visualisasi Grad-CAM menandai bagian paru-paru yang paling memengaruhi keputusan model. Segera konsultasikan hasil ini ke dokter spesialis paru.
+            {% else %}
+              Model AI tidak mendeteksi tanda pneumonia yang signifikan pada citra X-Ray ini. Jika pasien masih mengalami gejala pernapasan, tetap disarankan berkonsultasi dengan tenaga medis.
+            {% endif %}
+          </div>
+
+          <div class="flex shrink-0 gap-3">
+            <button type="button" class="btn-go-xray rounded-xl bg-teal-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-700 cursor-pointer">
+              Analisis Foto Lain
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </main>
+
+    <footer class="mx-auto mt-10 max-w-2xl text-center text-xs text-slate-500">
+      Catatan Penting: Materi ini diproduksi oleh Kecerdasan Buatan (AI). Harap verifikasi silang dengan dokter.
+    </footer>
+  </section>
+
+
+  <!-- ================= JAVASCRIPT NAVIGASI & INTERAKSI ================= -->
+  <script>
+    function showPage(pageId) {
+      document.querySelectorAll('.page-section').forEach(page => {
+        page.classList.remove('active');
+      });
+      document.getElementById(pageId).classList.add('active');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    const hasResult = "{{ hasil|default:'' }}";
+    if (!hasResult || hasResult === "None") {
+      document.getElementById('page1').classList.add('active');
+      document.getElementById('page4').classList.remove('active');
+    }
+
+    document.getElementById('btn-form').addEventListener('click', () => showPage('page2'));
+    document.getElementById('btn-xray').addEventListener('click', () => showPage('page3'));
+
+    document.querySelectorAll('.btn-home').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        showPage('page1');
+      });
+    });
+
+    document.querySelectorAll('.btn-go-xray').forEach(btn => {
+      btn.addEventListener('click', () => showPage('page3'));
+    });
+
+    // Preview Foto X-Ray utuh sebelum upload
+    const inputPhoto = document.querySelector('#photo-input');
+    const fileNameDisplay = document.querySelector('#file-name');
+    const progressButton = document.querySelector('#progress-button');
+    const uploadPlaceholder = document.querySelector('#upload-placeholder');
+    const previewWrapper = document.querySelector('#preview-wrapper');
+    const photoPreview = document.querySelector('#photo-preview');
+
+    inputPhoto.addEventListener('change', () => {
+      const file = inputPhoto.files?.[0];
+      if (file) {
+        fileNameDisplay.textContent = `File dipilih: ${file.name}`;
+        progressButton.textContent = 'Siap Dianalisis — Klik untuk Proses';
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          photoPreview.src = e.target.result;
+          uploadPlaceholder.classList.add('hidden');
+          previewWrapper.classList.remove('hidden');
+        };
+        reader.readAsDataURL(file);
+      } else {
+        fileNameDisplay.textContent = '';
+        progressButton.textContent = 'Mulai Analisis X-Ray';
+        uploadPlaceholder.classList.remove('hidden');
+        previewWrapper.classList.add('hidden');
+      }
+    });
+
+    // Basis Data Gejala Berdasarkan Usia
+    const symptomData = {
+      anak: [
+        { id: 'a1', text: 'Sianosis (Bibir/kuku membiru) atau Kejang', score: 0, isEmergency: true },
+        { id: 'a2', text: 'Dada melekuk ke dalam saat menarik napas', score: 0, isEmergency: true },
+        { id: 'a3', text: 'Letargis ekstrim, rewel, atau tidak mau minum', score: 0, isEmergency: true },
+        { id: 'a4', text: 'Napas sangat cepat (Takipnea)', score: 3, isEmergency: false },
+        { id: 'a5', text: 'Demam disertai batuk/pilek', score: 1, isEmergency: false }
+      ],
+      dewasa: [
+        { id: 'd1', text: 'Sesak napas (napas pendek/berat)', score: 4, isEmergency: false },
+        { id: 'd2', text: 'Nyeri dada tajam saat tarik napas (Pleuritik)', score: 4, isEmergency: false },
+        { id: 'd3', text: 'Demam tinggi (> 38°C)', score: 3, isEmergency: false },
+        { id: 'd4', text: 'Batuk berdahak kental (kuning/hijau/darah)', score: 3, isEmergency: false },
+        { id: 'd5', text: 'Tubuh lemas ekstrim / Batuk biasa', score: 1, isEmergency: false },
+        { id: 'd6', text: 'Punya komorbid (Asma, PPOK, Jantung, Perokok)', score: 1, isEmergency: false }
+      ],
+      lansia: [
+        { id: 'l1', text: 'Linglung/Delirium akut mendadak', score: 0, isEmergency: true },
+        { id: 'l2', text: 'Penurunan kesadaran berat', score: 0, isEmergency: true },
+        { id: 'l3', text: 'Sesak napas berat', score: 4, isEmergency: false },
+        { id: 'l4', text: 'Suhu tubuh sangat dingin (Hipotermia)', score: 3, isEmergency: false },
+        { id: 'l5', text: 'Sering tersedak saat makan/minum (Risiko Aspirasi)', score: 3, isEmergency: false },
+        { id: 'l6', text: 'Lemas berkepanjangan & hilang nafsu makan', score: 1, isEmergency: false },
+        { id: 'l7', text: 'Inkontinensia mendadak / sering terjatuh', score: 1, isEmergency: false },
+        { id: 'l8', text: 'Punya riwayat Stroke / Jantung / Paru', score: 1, isEmergency: false }
+      ]
+    };
+
+    const stepAge = document.getElementById('step-age');
+    const stepSymptoms = document.getElementById('step-symptoms');
+    const stepResult = document.getElementById('step-result');
+    const symptomsContainer = document.getElementById('symptoms-container');
+    let currentAgeCategory = '';
+
+    document.querySelectorAll('.age-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const button = e.currentTarget;
+        currentAgeCategory = button.getAttribute('data-age');
+        stepAge.classList.add('hidden');
+        stepSymptoms.classList.remove('hidden');
+
+        symptomsContainer.innerHTML = '';
+        symptomData[currentAgeCategory].forEach(item => {
+          symptomsContainer.innerHTML += `
+            <label class="flex items-start gap-3 p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-teal-50/60 hover:border-teal-300 cursor-pointer transition">
+              <input type="checkbox" value="${item.score}" data-emergency="${item.isEmergency}" class="symptom-checkbox mt-0.5 w-5 h-5 accent-teal-600 rounded">
+              <span class="text-slate-800 text-sm font-medium leading-snug">${item.text}</span>
+            </label>
+          `;
+        });
+      });
+    });
+
+    document.getElementById('btn-back-age').addEventListener('click', () => {
+      stepSymptoms.classList.add('hidden');
+      stepAge.classList.remove('hidden');
+    });
+
+    document.getElementById('btn-calculate').addEventListener('click', () => {
+      let totalScore = 0;
+      let isEmergency = false;
+
+      document.querySelectorAll('.symptom-checkbox:checked').forEach(cb => {
+        totalScore += parseInt(cb.value);
+        if (cb.getAttribute('data-emergency') === 'true') isEmergency = true;
+      });
+
+      stepSymptoms.classList.add('hidden');
+      stepResult.classList.remove('hidden');
+
+      const resBadge = document.getElementById('result-badge');
+      const resTitle = document.getElementById('result-title');
+      const resDesc = document.getElementById('result-desc');
+
+      if (isEmergency) {
+        resBadge.innerText = "Prioritas Tinggi";
+        resBadge.className = "rounded-full px-4 py-1 text-xs font-bold uppercase tracking-wider bg-red-100 text-red-700";
+        resTitle.innerText = "Kegawatdaruratan Medis";
+        resTitle.className = "text-2xl font-extrabold text-red-700";
+        resDesc.innerText = "Potensi Pneumonia Berat. Segera bawa ke IGD Rumah Sakit terdekat untuk oksigenasi dan penanganan segera!";
+      } else if (totalScore >= 6) {
+        resBadge.innerText = "Risiko Tinggi";
+        resBadge.className = "rounded-full px-4 py-1 text-xs font-bold uppercase tracking-wider bg-orange-100 text-orange-700";
+        resTitle.innerText = "Suspek Pneumonia";
+        resTitle.className = "text-2xl font-extrabold text-orange-600";
+        resDesc.innerText = "Sangat disarankan segera menemui dokter spesialis paru/anak guna melakukan pemeriksaan fisik dan rontgen dada.";
+      } else if (totalScore >= 3) {
+        resBadge.innerText = "Risiko Sedang";
+        resBadge.className = "rounded-full px-4 py-1 text-xs font-bold uppercase tracking-wider bg-amber-100 text-amber-700";
+        resTitle.innerText = "Kemungkinan ISPA";
+        resTitle.className = "text-2xl font-extrabold text-amber-600";
+        resDesc.innerText = "Istirahat cukup, penuhi hidrasi cairan, dan konsultasikan ke dokter jika kondisi tidak membaik dalam 2 hari.";
+      } else {
+        resBadge.innerText = "Risiko Rendah";
+        resBadge.className = "rounded-full px-4 py-1 text-xs font-bold uppercase tracking-wider bg-emerald-100 text-emerald-700";
+        resTitle.innerText = "Kondisi Ringan";
+        resTitle.className = "text-2xl font-extrabold text-emerald-700";
+        resDesc.innerText = "Kemungkinan flu ringan biasa. Istirahat yang cukup di rumah, jaga pola makan sehat, dan pantau gejala.";
+      }
+    });
+
+    document.getElementById('btn-reset').addEventListener('click', () => {
+      stepResult.classList.add('hidden');
+      stepAge.classList.remove('hidden');
+    });
+  </script>
+</body>
+</html>
